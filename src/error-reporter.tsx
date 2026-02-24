@@ -1,3 +1,14 @@
+/**
+ * Tixly Error Reporter 
+ * A lightweight, customizable error reporting widget for web applications.
+ * 
+ * Features:
+ * - Floating button to report errors
+ * - Form to submit bug reports
+ * - Customizable endpoints for different types of reports
+ * - Auto-detection of module, tab, and project key
+ * - Integration with Tixly's ticketing system  
+ */ 
 type ErrorReportPayload = {
   project_key: string;
   module: string;
