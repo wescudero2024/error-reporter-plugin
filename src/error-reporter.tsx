@@ -19,14 +19,14 @@ declare global {
   }
 }
 
-const ENDPOINTS = {
-  Bug:
-    import.meta.env.VITE_REPORT_BUG_URL,
-  "New Ticket":
-    import.meta.env.VITE_CREATE_TICKET_URL,
-};
 
-const API_KEY = import.meta.env.VITE_PORTAL_TICKETS_API_KEY;
+export type ErrorReporterConfig = {
+  endpoints: {
+    Bug: string;
+    "New Ticket": string;
+  };
+  apiKey: string;
+};
 
 function deriveModule() {
   return window.location.pathname.split("/")[1] || "dashboard";
@@ -35,10 +35,7 @@ function deriveTab() {
   return window.location.href;
 }
 function deriveProjectKey() {
-  return (
-    import.meta.env.VITE_TIXLY_PROJECT_KEY ||
-    window.location.hostname.split(".")[0]
-  );
+  return window.location.hostname.split(".")[0];
 }
 function deriveReportedBy() {
   return localStorage.getItem("tixly_user_name") || "Anonymous";
@@ -61,6 +58,7 @@ function text(t: string) {
 async function fetchWithRetry(
   url: string,
   payload: ErrorReportPayload,
+  apiKey: string,
   attempts = 2,
   delay = 500,
 ) {
@@ -69,7 +67,7 @@ async function fetchWithRetry(
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", apikey: API_KEY },
+        headers: { "Content-Type": "application/json", apikey: apiKey },
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -245,10 +243,22 @@ function renderStyles(): HTMLStyleElement {
   return style;
 }
 
-export function initErrorReporter(): ErrorReporterAPI {
+export function initErrorReporter(config: ErrorReporterConfig): ErrorReporterAPI {
+  if (
+    !config ||
+    !config.endpoints?.Bug ||
+    !config.endpoints?.["New Ticket"] ||
+    !config.apiKey
+  ) {
+    throw new Error("ErrorReporter: Missing required configuration.");
+  }
+
   if (window.__tixlyErrorReporterInitialized)
     return window.__tixlyErrorReporterAPI as ErrorReporterAPI;
   window.__tixlyErrorReporterInitialized = true;
+
+  const ENDPOINTS = config.endpoints;
+  const API_KEY = config.apiKey;
 
   const root = createEl("div", { class: "er-root" });
   const style = renderStyles();
@@ -377,6 +387,7 @@ export function initErrorReporter(): ErrorReporterAPI {
       const res = await fetchWithRetry(
         ENDPOINTS[typeSelect.value as "Bug" | "New Ticket"],
         payload,
+        API_KEY,
       );
 
       const data = await res.json();
